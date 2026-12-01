@@ -172,6 +172,7 @@ export async function POST(request: NextRequest) {
         taskLogs.reduce((total, log) => total + (pick(log) || 0), 0);
       const totalCost = sum((log) => log.actualCost);
       const estimatedCost = sum((log) => log.estimatedCost);
+      const premiumCost = sum((log) => log.premiumCost ?? log.actualCost);
       const avgConfidence = taskLogs.length > 0 ? sum((log) => log.confidence) / taskLogs.length : 0;
       const totalLatency = sum((log) => log.latency);
 
@@ -200,6 +201,7 @@ export async function POST(request: NextRequest) {
           failedTasks: summary.failed,
           totalCost: Number(totalCost.toFixed(4)),
           estimatedCost: Number(estimatedCost.toFixed(4)),
+          premiumCost: Number(premiumCost.toFixed(4)),
           averageConfidence: Number(avgConfidence.toFixed(2)),
           totalLatency,
           tasksPerSecond:

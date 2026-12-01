@@ -14,6 +14,11 @@ export interface TaskMetadata {
   estimatedCost: number;
   actualCost: number;
   status: 'pending' | 'in_progress' | 'completed' | 'failed';
+  /** Other models the router ranked for this task, priced at this task's token usage. */
+  alternatives?: { model: string; cost: number }[];
+  /** Top model for this role and what it would have cost at the same usage. */
+  premiumModel?: string;
+  premiumCost?: number;
   artifactPaths?: string[];
   executionStartTime?: string;
   executionEndTime?: string;
@@ -98,12 +103,3 @@ export interface ArtifactsPayload {
   previewable: boolean;
 }
 
-export interface TaskResultView {
-  description: string;
-  status: Task['status'];
-  agent?: AgentType;
-  result: string;
-  fullResult: unknown;
-  artifacts: string[];
-  skipped?: boolean;
-}

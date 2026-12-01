@@ -162,12 +162,6 @@ export class Orchestrator {
       try {
         const startTime = Date.now();
 
-        this.notifyUpdate('task_start', {
-          taskId: task.id,
-          description: task.description,
-          attempt: attempt + 1,
-        });
-
         const baseAgent = this.agents.get(task.assignedTo);
         if (!baseAgent) {
           throw new Error(`No agent found for ${task.assignedTo}`);
@@ -190,6 +184,15 @@ export class Orchestrator {
           model: activeModel,
           maxTokens: modelSelection.maxTokens,
           temperature: modelSelection.temperature,
+        });
+
+        this.notifyUpdate('task_start', {
+          taskId: task.id,
+          description: task.description,
+          agent: task.assignedTo,
+          attempt: attempt + 1,
+          model: activeModel,
+          reason: modelSelection.reason,
         });
 
         this.sharedMemory.set(`task_${task.id}`, {
@@ -220,6 +223,14 @@ export class Orchestrator {
             typeof response.result === 'string' ? response.result : JSON.stringify(response.result);
           const actualCost = CostEngine.calculateActualCost(modelUsed, usage, resultStr.length);
           const tokens = usage?.total_tokens ?? CostEngine.estimateTokens(resultStr);
+          const priceAt = (model: string) =>
+            CostEngine.calculateActualCost(model, usage, resultStr.length);
+          const alternatives = [modelSelection.selectedModel, ...modelSelection.fallbackModels]
+            .filter((m) => m !== modelUsed)
+            .slice(0, 2)
+            .map((model) => ({ model, cost: priceAt(model) }));
+          const premiumModel = CostEngine.premiumModelFor(task.assignedTo);
+          const premiumCost = Math.max(priceAt(premiumModel), actualCost);
 
           const confidence = ConfidenceCalculator.blendTaskConfidence({
             routerConfidence: modelSelection.confidence,
@@ -244,6 +255,9 @@ export class Orchestrator {
             confidence,
             estimatedCost: modelSelection.estimatedCost,
             actualCost,
+            alternatives,
+            premiumModel,
+            premiumCost,
             status: 'completed',
             artifactPaths: [],
             executionStartTime: new Date(startTime).toISOString(),
@@ -270,6 +284,11 @@ export class Orchestrator {
         if (this.signal?.aborted) return;
 
         if (attempt < maxRetries) {
+          this.notifyUpdate('task_retry', {
+            taskId: task.id,
+            attempt: attempt + 1,
+            error: lastError.message,
+          });
           await new Promise((resolve) => setTimeout(resolve, 1000));
           continue;
         }

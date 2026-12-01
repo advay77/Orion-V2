@@ -2,7 +2,7 @@
 
 **Turn one sentence into a planned multi-agent run — with live progress, generated files, and a previewable workspace.**
 
-Orion is a multi-agent orchestration console. You describe an objective; a planner breaks it into tasks; specialized agents (research, engineering, marketing) run in waves; results stream into a Graphite-style IDE where you can browse files, preview the UI, and download a ZIP.
+Orion is a multi-agent orchestration console. You describe an objective; a planner breaks it into tasks; specialized agents (research, engineering, marketing) run in waves; results stream into a live run view that shows which agent and model took each task, why that model was picked, what it cost (and what premium-only would have cost), plus a timeline, file browser, sandboxed preview and ZIP export.
 
 > Not a real operating system. Think of it as a **control room for LLM agents** that produces real project artifacts — not another chat box that dumps a wall of text.
 
@@ -64,7 +64,8 @@ You type an objective
 - **Four roles** — planner, research, engineering, marketing
 - **Smart model routing** — `balanced` / `quality` / `speed` / `cost` (not “always the free model”)
 - **Research web-fetch** — if the objective contains URLs, snippets are injected; otherwise analysis is labeled model-only
-- **Artifact IDE** — path-tagged code fences → virtual filesystem → preview + ZIP
+- **Live run view** — per-agent cards (chosen model, reason, models passed over with their price), timeline with retries, cost vs premium-only
+- **Artifact workspace** — path-tagged code fences → virtual filesystem → files, preview, copy, ZIP
 - **Honest confidence** — blends router confidence with success / output length (not fake 99% every time)
 - **Tests + CI** — Vitest unit tests and GitHub Actions (`lint`, `typecheck`, `test`, `build`, `npm audit`)
 - **Safety rails** — generated previews run in a sandboxed iframe without same-origin access; research fetches block private/internal addresses (SSRF guard); runs stop when the browser disconnects

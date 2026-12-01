@@ -5,23 +5,10 @@
 @custom-variant dark (&:is(.dark *));
 
 @theme inline {
-  --font-sans: var(--font-plex-sans), ui-sans-serif, system-ui, sans-serif;
-  --font-display: var(--font-syne), var(--font-plex-sans), sans-serif;
-  --font-mono: var(--font-plex-mono), ui-monospace, monospace;
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-space-grotesk), var(--font-inter), sans-serif;
+  --font-mono: var(--font-jetbrains-mono), ui-monospace, monospace;
 
-  --color-sidebar-ring: var(--sidebar-ring);
-  --color-sidebar-border: var(--sidebar-border);
-  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
-  --color-sidebar-accent: var(--sidebar-accent);
-  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
-  --color-sidebar-primary: var(--sidebar-primary);
-  --color-sidebar-foreground: var(--sidebar-foreground);
-  --color-sidebar: var(--sidebar);
-  --color-chart-5: var(--chart-5);
-  --color-chart-4: var(--chart-4);
-  --color-chart-3: var(--chart-3);
-  --color-chart-2: var(--chart-2);
-  --color-chart-1: var(--chart-1);
   --color-ring: var(--ring);
   --color-input: var(--input);
   --color-border: var(--border);
@@ -46,6 +33,15 @@
   --color-orion-elevated: var(--orion-elevated);
   --color-orion-hairline: var(--orion-hairline);
   --color-orion-paper: var(--orion-paper);
+  --color-orion-raised: var(--orion-raised);
+  --color-orion-dim: var(--orion-dim);
+  --color-orion-ok: var(--orion-ok);
+  --color-orion-warn: var(--orion-warn);
+  --color-orion-bad: var(--orion-bad);
+  --color-agent-planner: var(--agent-planner);
+  --color-agent-research: var(--agent-research);
+  --color-agent-engineering: var(--agent-engineering);
+  --color-agent-marketing: var(--agent-marketing);
   --radius-sm: calc(var(--radius) * 0.6);
   --radius-md: calc(var(--radius) * 0.8);
   --radius-lg: var(--radius);
@@ -57,75 +53,43 @@
 
 :root {
   color-scheme: dark;
-  /* Graphite IDE — warm charcoal, low-chroma teal ink */
-  --background: oklch(0.16 0.008 260);
-  --foreground: oklch(0.93 0.01 85);
-  --card: oklch(0.19 0.008 260);
-  --card-foreground: oklch(0.93 0.01 85);
-  --popover: oklch(0.19 0.008 260);
-  --popover-foreground: oklch(0.93 0.01 85);
-  --primary: oklch(0.72 0.08 185);
-  --primary-foreground: oklch(0.16 0.01 260);
-  --secondary: oklch(0.24 0.008 260);
-  --secondary-foreground: oklch(0.9 0.01 85);
-  --muted: oklch(0.24 0.008 260);
-  --muted-foreground: oklch(0.62 0.015 80);
-  --accent: oklch(0.28 0.02 185);
-  --accent-foreground: oklch(0.92 0.02 185);
-  --destructive: oklch(0.65 0.18 25);
-  --border: oklch(0.32 0.01 260 / 55%);
-  --input: oklch(0.28 0.01 260 / 70%);
-  --ring: oklch(0.72 0.08 185);
-  --chart-1: oklch(0.72 0.08 185);
-  --chart-2: oklch(0.7 0.04 85);
-  --chart-3: oklch(0.55 0.02 260);
-  --chart-4: oklch(0.45 0.02 260);
-  --chart-5: oklch(0.35 0.01 260);
-  --radius: 0.5rem;
-  --sidebar: oklch(0.14 0.008 260);
-  --sidebar-foreground: oklch(0.93 0.01 85);
-  --sidebar-primary: oklch(0.72 0.08 185);
-  --sidebar-primary-foreground: oklch(0.16 0.01 260);
-  --sidebar-accent: oklch(0.22 0.01 260);
-  --sidebar-accent-foreground: oklch(0.93 0.01 85);
-  --sidebar-border: oklch(0.32 0.01 260 / 55%);
-  --sidebar-ring: oklch(0.72 0.08 185);
-
-  --orion-ink: oklch(0.72 0.08 185);
-  --orion-ink-muted: oklch(0.55 0.05 185);
-  --orion-surface: oklch(0.16 0.008 260);
-  --orion-elevated: oklch(0.2 0.008 260);
-  --orion-hairline: oklch(0.35 0.01 260 / 50%);
-  --orion-paper: oklch(0.88 0.02 85);
+  /* Night Observatory: deep blue-black, violet brand, one colour per agent */
+  --background: #0a0c12;
+  --foreground: #e8eaf0;
+  --card: #10131b;
+  --card-foreground: #e8eaf0;
+  --popover: #10131b;
+  --popover-foreground: #e8eaf0;
+  --primary: #8b7cff;
+  --primary-foreground: #0a0c12;
+  --secondary: #161a24;
+  --secondary-foreground: #e8eaf0;
+  --muted: #161a24;
+  --muted-foreground: #9aa1b2;
+  --accent: #1a1f2b;
+  --accent-foreground: #e8eaf0;
+  --destructive: #ff6b6b;
+  --border: #1e2330;
+  --input: #262c3b;
+  --ring: #8b7cff;
+  --orion-ink: #8b7cff;
+  --orion-ink-muted: #a99bff;
+  --orion-surface: #0a0c12;
+  --orion-elevated: #10131b;
+  --orion-raised: #161a24;
+  --orion-hairline: #1e2330;
+  --orion-paper: #e8eaf0;
+  --orion-dim: #7f879a;
+  --orion-ok: #3ddc97;
+  --orion-warn: #ffb547;
+  --orion-bad: #ff6b6b;
+  --agent-planner: #a99bff;
+  --agent-research: #48b8f0;
+  --agent-engineering: #f2b84b;
+  --agent-marketing: #f07a9a;
+  --radius: 0.75rem;
 }
 
-.dark {
-  color-scheme: dark;
-  --background: oklch(0.16 0.008 260);
-  --foreground: oklch(0.93 0.01 85);
-  --card: oklch(0.19 0.008 260);
-  --card-foreground: oklch(0.93 0.01 85);
-  --popover: oklch(0.19 0.008 260);
-  --popover-foreground: oklch(0.93 0.01 85);
-  --primary: oklch(0.72 0.08 185);
-  --primary-foreground: oklch(0.16 0.01 260);
-  --secondary: oklch(0.24 0.008 260);
-  --secondary-foreground: oklch(0.9 0.01 85);
-  --muted: oklch(0.24 0.008 260);
-  --muted-foreground: oklch(0.62 0.015 80);
-  --accent: oklch(0.28 0.02 185);
-  --accent-foreground: oklch(0.92 0.02 185);
-  --destructive: oklch(0.65 0.18 25);
-  --border: oklch(0.32 0.01 260 / 55%);
-  --input: oklch(0.28 0.01 260 / 70%);
-  --ring: oklch(0.72 0.08 185);
-  --orion-ink: oklch(0.72 0.08 185);
-  --orion-ink-muted: oklch(0.55 0.05 185);
-  --orion-surface: oklch(0.16 0.008 260);
-  --orion-elevated: oklch(0.2 0.008 260);
-  --orion-hairline: oklch(0.35 0.01 260 / 50%);
-  --orion-paper: oklch(0.88 0.02 85);
-}
 
 @layer base {
   * {
@@ -141,24 +105,42 @@
     font-family: var(--font-display);
   }
 
-  .orion-atmosphere {
-    background:
-      radial-gradient(ellipse 80% 50% at 50% -10%, oklch(0.35 0.04 185 / 22%), transparent 55%),
-      radial-gradient(ellipse 60% 40% at 100% 100%, oklch(0.28 0.02 85 / 12%), transparent 50%),
-      oklch(0.16 0.008 260);
-  }
 
-  .orion-grain {
-    position: relative;
-  }
+}
 
-  .orion-grain::after {
-    content: '';
-    pointer-events: none;
-    position: absolute;
-    inset: 0;
-    opacity: 0.035;
-    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
-    mix-blend-mode: overlay;
+/* Running bars: diagonal stripes that slide, so "in progress" never relies on colour alone */
+.orion-stripes {
+  background-image: repeating-linear-gradient(
+    135deg,
+    rgb(255 255 255 / 22%) 0 6px,
+    transparent 6px 12px
+  );
+  background-size: 17px 17px;
+  animation: orion-stripes 0.8s linear infinite;
+}
+
+.orion-hatch {
+  background-image: repeating-linear-gradient(135deg, var(--orion-bad) 0 3px, #5a2626 3px 6px);
+}
+
+@keyframes orion-stripes {
+  to {
+    background-position: 17px 0;
+  }
+}
+
+@keyframes orion-pulse {
+  0%, 100% { box-shadow: 0 0 0 3px rgb(255 181 71 / 25%); }
+  50% { box-shadow: 0 0 0 6px rgb(255 181 71 / 8%); }
+}
+
+.orion-pulse {
+  animation: orion-pulse 1.6s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .orion-stripes,
+  .orion-pulse {
+    animation: none;
   }
 }

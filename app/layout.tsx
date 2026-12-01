@@ -1,24 +1,23 @@
 import { Analytics } from '@vercel/analytics/next'
 import type { Metadata, Viewport } from 'next'
-import { IBM_Plex_Mono, IBM_Plex_Sans, Syne } from 'next/font/google'
+import { Inter, JetBrains_Mono, Space_Grotesk } from 'next/font/google'
 import './globals.css'
 
-const syne = Syne({
+const spaceGrotesk = Space_Grotesk({
   subsets: ['latin'],
-  weight: ['500', '600', '700', '800'],
-  variable: '--font-syne',
+  weight: ['500', '600', '700'],
+  variable: '--font-space-grotesk',
 })
 
-const plexSans = IBM_Plex_Sans({
+const inter = Inter({
   subsets: ['latin'],
-  weight: ['400', '500', '600', '700'],
-  variable: '--font-plex-sans',
+  variable: '--font-inter',
 })
 
-const plexMono = IBM_Plex_Mono({
+const jetbrainsMono = JetBrains_Mono({
   subsets: ['latin'],
   weight: ['400', '500'],
-  variable: '--font-plex-mono',
+  variable: '--font-jetbrains-mono',
 })
 
 export const metadata: Metadata = {
@@ -41,14 +40,14 @@ export const metadata: Metadata = {
     type: 'website',
     title: 'Orion — Multi-Agent Orchestration Console',
     description:
-      'Plan, execute, and export projects with specialized agents over open-source models.',
+      'Plan, execute, and export projects with specialized agents, each on the right model for the job.',
     siteName: 'Orion',
   },
   twitter: {
     card: 'summary_large_image',
     title: 'Orion — Multi-Agent Orchestration Console',
     description:
-      'Plan, execute, and export projects with specialized agents over open-source models.',
+      'Plan, execute, and export projects with specialized agents, each on the right model for the job.',
   },
   robots: {
     index: true,
@@ -58,7 +57,7 @@ export const metadata: Metadata = {
 
 export const viewport: Viewport = {
   colorScheme: 'dark',
-  themeColor: '#12141a',
+  themeColor: '#0a0c12',
 }
 
 export default function RootLayout({
@@ -67,7 +66,7 @@ export default function RootLayout({
   children: React.ReactNode
 }>) {
   return (
-    <html lang="en" className={`${syne.variable} ${plexSans.variable} ${plexMono.variable} dark`}>
+    <html lang="en" className={`${spaceGrotesk.variable} ${inter.variable} ${jetbrainsMono.variable}`}>
       <body className="antialiased font-sans bg-background text-foreground">
         {children}
         {process.env.NODE_ENV === 'production' && <Analytics />}
