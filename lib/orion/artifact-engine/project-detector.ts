@@ -14,7 +14,7 @@ export class ProjectDetector {
 
     for (const fw of frameworks) {
       const confidence = fw.detect(paths, contentMap);
-      const signals = this.extractSignals(fw.id, paths, contentMap);
+      const signals = this.extractSignals(fw.id, paths);
       if (!best || confidence > best.confidence) {
         best = { framework: fw, confidence, signals };
       }
@@ -28,7 +28,7 @@ export class ProjectDetector {
     return best;
   }
 
-  private extractSignals(frameworkId: string, paths: string[], content: Record<string, string>): string[] {
+  private extractSignals(frameworkId: string, paths: string[]): string[] {
     const signals: string[] = [];
 
     switch (frameworkId) {

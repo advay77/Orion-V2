@@ -14,7 +14,7 @@ export class EngineeringAgent extends BaseAgent {
 
   getSystemPrompt(skill?: string): string {
     const constraints = (this.sharedMemory.get('task_constraints') as string[]) || [];
-    const intentClassification = this.sharedMemory.get('intent_classification') as any;
+    const intentClassification = this.getIntent();
     const isUIClone = intentClassification?.intent === 'UI_CLONE';
     const framework = intentClassification?.framework;
     const target = intentClassification?.target;
@@ -142,11 +142,10 @@ export default function App() { return <main>Hello</main> }
     this.sharedMemory.set('engineering_agent_active', true);
 
     try {
-      const taskData = this.sharedMemory.get(`task_${context.taskId}`);
-      const assignedSkill = (taskData as any)?.skill;
-      const taskDescription = (taskData as any)?.description || '';
-      const lastPlan = this.sharedMemory.get('last_plan') as any;
-      const objective = lastPlan?.objective || '';
+      const taskData = this.getTask(context.taskId);
+      const assignedSkill = taskData?.skill;
+      const taskDescription = taskData?.description || '';
+      const objective = this.getObjective();
       const systemPrompt = this.getSystemPrompt(assignedSkill);
 
       const response = await this.chatForTask(
@@ -199,21 +198,4 @@ Keep output focused — only necessary files.`,
     }
   }
 
-  async analyzeArchitecture(objective: string): Promise<string> {
-    const systemPrompt = this.getSystemPrompt();
-    const response = await this.chatForTask(
-      [{ role: 'user', content: `Analyze the architecture needed for: ${objective}` }],
-      systemPrompt,
-    );
-    return response.content;
-  }
-
-  async generateImplementationPlan(requirements: string): Promise<string> {
-    const systemPrompt = this.getSystemPrompt();
-    const response = await this.chatForTask(
-      [{ role: 'user', content: `Create a detailed implementation plan for: ${requirements}` }],
-      systemPrompt,
-    );
-    return response.content;
-  }
 }

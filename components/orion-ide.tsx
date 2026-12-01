@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import { Plan, ExecutionState } from '@/lib/orion';
+import type { Plan, ExecutionState, ArtifactsPayload, TaskResultView } from '@/lib/orion';
 import { motion, AnimatePresence } from 'framer-motion';
 import { AgentDashboard } from '@/components/ide/agent-dashboard';
 import { ArtifactWorkspace } from '@/components/ide/artifact-workspace';
@@ -24,8 +24,8 @@ interface IDEState {
   memory: Record<string, unknown>;
   loading: boolean;
   error: string | null;
-  taskResults?: Record<string, any>;
-  artifacts?: Record<string, any>;
+  taskResults?: Record<string, TaskResultView>;
+  artifacts?: ArtifactsPayload | null;
   metrics?: {
     totalTasks: number;
     completedTasks: number;
@@ -183,6 +183,8 @@ export function OrionIDE() {
     }
   }
 
+  // SSE payloads are JSON from our own API; each case reads the fields it needs.
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   function handleStreamEvent(event: string, data: any) {
     switch (event) {
       case 'connected':

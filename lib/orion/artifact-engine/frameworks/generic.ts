@@ -1,4 +1,4 @@
-import type { FrameworkDefinition, VFSMap, ValidationResult } from '../types';
+import type { FrameworkDefinition, ValidationResult } from '../types';
 
 export const genericFramework: FrameworkDefinition = {
   id: 'generic',

@@ -3,7 +3,7 @@ import type { FrameworkDefinition, VFSMap, ValidationResult } from '../types';
 export const rustFramework: FrameworkDefinition = {
   id: 'rust',
   name: 'Rust',
-  detect(paths: string[], content: Record<string, string>): number {
+  detect(paths: string[]): number {
     let score = 0;
     if (paths.some(p => p.endsWith('.rs'))) score += 0.6;
     if (paths.includes('Cargo.toml')) score += 0.4;

@@ -14,9 +14,9 @@ Orion is a multi-agent orchestration console: it plans user objectives, runs spe
 ┌─────────────────────────────────────────────────────────────┐
 │                    API Routes                                │
 │  ┌──────────────────────────────────────────────────────┐   │
-│  │  POST /api/orion/plan   - Create & execute plans     │   │
-│  │  GET  /api/orion/plan   - Retrieve current plan      │   │
-│  │  GET  /api/orion/state  - Get execution state        │   │
+│  │  POST /api/orion/execute - Run objective (SSE stream)│   │
+│  │  GET  /api/orion/state   - Health check              │   │
+│  │                                                      │   │
 │  └──────────────────────────────────────────────────────┘   │
 └────────────────────┬────────────────────────────────────────┘
                      │
@@ -285,17 +285,15 @@ Planning Engine computes summary:
   - Failed: 0
   - Total duration: X seconds
   
-Results available via:
-  - Dashboard (real-time)
-  - GET /api/orion/plan (stored plan)
-  - GET /api/orion/state (execution state)
+Results are delivered in the final `result` SSE event of
+POST /api/orion/execute. Nothing is stored server-side between requests.
 ```
 
 ## Data Flow
 
 ### Request Flow
 ```
-Browser → POST /api/orion/plan
+Browser → POST /api/orion/execute (SSE)
    ↓
 Orchestrator.executePlan(objective)
    ↓
@@ -305,7 +303,7 @@ Parse plan → Store in memory
    ↓
 For each task → Agent execution
    ↓
-Collect results → Return response
+Artifact engine → `result` event
    ↓
 Browser receives → Dashboard updates
 ```
@@ -315,11 +313,12 @@ Browser receives → Dashboard updates
 Orchestrator.executePlan() calls:
   notifyUpdate(status, data)
     ↓
-Dashboard polls GET /api/orion/state
-    ↓
-Returns current execution state
+Route writes each update as an SSE event
     ↓
 Dashboard renders real-time updates
+
+If the browser disconnects (or presses Stop), request.signal aborts
+and the orchestrator stops issuing further LLM calls.
 ```
 
 ## Memory Management
@@ -438,11 +437,10 @@ High Quality:      DeepSeek R1 (slower)
 
 ### Console Logs
 ```typescript
-console.log(`[v0] ${agentType} agent executing task: ${taskId}`);
-console.log('[v0] Plan created with', plan.tasks.length, 'tasks');
+console.log(`[orion] ${agentType} agent executing task: ${taskId}`);
 ```
 
-### API State Inspection
+### Health Check
 ```bash
 curl http://localhost:3000/api/orion/state
 ```

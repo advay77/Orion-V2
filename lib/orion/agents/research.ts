@@ -14,16 +14,15 @@ export class ResearchAgent extends BaseAgent {
   }
 
   getSystemPrompt(): string {
-    const intentClassification = this.sharedMemory.get('intent_classification') as any;
+    const intentClassification = this.getIntent();
     const framework = intentClassification?.framework;
     const target = intentClassification?.target;
     const goal = intentClassification?.goal;
-    const lastPlan = this.sharedMemory.get('last_plan') as any;
-    const objective = lastPlan?.objective || '';
+    const objective = this.getObjective();
 
-    let frameworkInfo = framework ? `\n\nFRAMEWORK FOR PROJECT: ${framework}` : '';
-    let targetInfo = target ? `\n\nREFERENCE TARGET TO ANALYZE: ${target}` : '';
-    let goalInfo = goal ? `\n\nPROJECT OBJECTIVE: ${goal}` : '';
+    const frameworkInfo = framework ? `\n\nFRAMEWORK FOR PROJECT: ${framework}` : '';
+    const targetInfo = target ? `\n\nREFERENCE TARGET TO ANALYZE: ${target}` : '';
+    const goalInfo = goal ? `\n\nPROJECT OBJECTIVE: ${goal}` : '';
 
     return `You are Orion's Project Analysis Agent — a senior technical analyst.
 
@@ -56,9 +55,8 @@ REQUIRED SECTIONS (include as relevant):
     this.sharedMemory.set('research_agent_active', true);
 
     try {
-      const lastPlan = this.sharedMemory.get('last_plan') as any;
-      const objective = lastPlan?.objective || '';
-      const intentClassification = this.sharedMemory.get('intent_classification') as any;
+      const objective = this.getObjective();
+      const intentClassification = this.getIntent();
       const target = intentClassification?.target;
       const framework = intentClassification?.framework;
 

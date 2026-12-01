@@ -38,13 +38,13 @@ function resolveModel(envValue: string | undefined, fallback: string): string {
  * A shared singleton would mean concurrent requests from different users
  * share the same PlanningEngine + SharedMemory, causing state corruption.
  */
-export function createOrionSystem(): Orchestrator {
+export function createOrionSystem(options: { signal?: AbortSignal } = {}): Orchestrator {
   const apiKey = process.env.OPENROUTER_API_KEY;
   if (!apiKey) {
     throw new Error('OPENROUTER_API_KEY environment variable is not set');
   }
 
-  const openRouterClient = new OpenRouterClient(apiKey);
+  const openRouterClient = new OpenRouterClient(apiKey, { signal: options.signal });
   const sharedMemory = new SharedMemory();
 
   const plannerAgent = new PlannerAgent(
@@ -80,10 +80,7 @@ export function createOrionSystem(): Orchestrator {
     marketingAgent,
     sharedMemory,
     openRouterClient,
+    options.signal,
   );
 }
 
-/** @deprecated Use createOrionSystem() instead — avoids cross-request state contamination */
-export function getOrionSystem(): Orchestrator {
-  return createOrionSystem();
-}

@@ -85,3 +85,25 @@ export interface ApiErrorBody {
   code: string;
   retryAfter?: number;
 }
+
+// ---- Shapes sent from /api/orion/execute to the browser ----
+
+import type { ArtifactManifest, ValidationResult, VFSFile } from './artifact-engine/types';
+
+export interface ArtifactsPayload {
+  manifest: ArtifactManifest;
+  vfs: Record<string, VFSFile>;
+  validation: ValidationResult;
+  framework: string;
+  previewable: boolean;
+}
+
+export interface TaskResultView {
+  description: string;
+  status: Task['status'];
+  agent?: AgentType;
+  result: string;
+  fullResult: unknown;
+  artifacts: string[];
+  skipped?: boolean;
+}

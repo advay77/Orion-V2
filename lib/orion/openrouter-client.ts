@@ -14,8 +14,25 @@ type ChatResult = {
   modelUsed?: string;
 };
 
-async function sleep(ms: number) {
-  return new Promise((resolve) => setTimeout(resolve, ms));
+function sleep(ms: number, signal?: AbortSignal): Promise<void> {
+  return new Promise((resolve, reject) => {
+    if (signal?.aborted) return reject(abortError());
+    const timer = setTimeout(() => {
+      signal?.removeEventListener('abort', onAbort);
+      resolve();
+    }, ms);
+    const onAbort = () => {
+      clearTimeout(timer);
+      reject(abortError());
+    };
+    signal?.addEventListener('abort', onAbort, { once: true });
+  });
+}
+
+function abortError(): Error {
+  const err = new Error('Run cancelled');
+  err.name = 'AbortError';
+  return err;
 }
 
 /** Dead / redirected OpenRouter free slugs → current paid (or working) IDs */
@@ -75,17 +92,24 @@ export function clampMaxTokens(requested: number, affordable?: number | null): n
   return tokens;
 }
 
+export interface OpenRouterClientOptions {
+  /** Aborts in-flight and pending requests (e.g. when the browser disconnects). */
+  signal?: AbortSignal;
+}
+
 export class OpenRouterClient {
   private client: OpenAI;
+  private signal?: AbortSignal;
 
-  constructor(apiKey: string) {
+  constructor(apiKey: string, options: OpenRouterClientOptions = {}) {
+    this.signal = options.signal;
     this.client = new OpenAI({
       baseURL: 'https://openrouter.ai/api/v1',
       apiKey: apiKey,
       timeout: REQUEST_TIMEOUT_MS,
       maxRetries: 0,
       defaultHeaders: {
-        'HTTP-Referer': 'https://orion-ai.vercel.app',
+        'HTTP-Referer': process.env.ORION_PUBLIC_URL || 'https://orion-v2-liart.vercel.app',
         'X-Title': 'Orion',
       },
     });
@@ -115,6 +139,7 @@ export class OpenRouterClient {
     let creditFallbackUsed = false;
 
     for (let attempt = 0; attempt < MAX_RETRIES; attempt++) {
+      if (this.signal?.aborted) throw abortError();
       tried.add(`${activeModel}@${activeMaxTokens}`);
       try {
         const response = await this.client.chat.completions.create({
@@ -122,7 +147,7 @@ export class OpenRouterClient {
           max_tokens: activeMaxTokens,
           messages: allMessages,
           temperature,
-        });
+        }, { signal: this.signal });
 
         const content = response.choices[0]?.message?.content ?? '';
         return {
@@ -137,6 +162,7 @@ export class OpenRouterClient {
             : undefined,
         };
       } catch (err) {
+        if (this.signal?.aborted) throw abortError();
         lastError = err instanceof Error ? err : new Error(String(err));
         const msg = lastError.message;
 
@@ -190,45 +216,11 @@ export class OpenRouterClient {
         console.warn(
           `[OpenRouterClient] Retry ${attempt + 1}/${MAX_RETRIES} after ${backoff}ms — ${msg}`,
         );
-        await sleep(backoff);
+        await sleep(backoff, this.signal);
       }
     }
 
     throw lastError ?? new Error('OpenRouterClient: unknown error after retries');
   }
 
-  async stream(
-    model: string,
-    messages: ChatMessage[],
-    systemPrompt?: string,
-    maxTokens: number = DEFAULT_MAX_TOKENS,
-    temperature: number = 0.4,
-  ): Promise<AsyncIterable<string>> {
-    const activeModel = normalizeModelSlug(model);
-    const activeMaxTokens = clampMaxTokens(maxTokens);
-    const allMessages = this.buildMessages(messages, systemPrompt);
-
-    const stream = await this.client.chat.completions.create({
-      model: activeModel,
-      max_tokens: activeMaxTokens,
-      messages: allMessages,
-      temperature,
-      stream: true,
-    });
-
-    return (async function* () {
-      for await (const event of stream) {
-        const delta = event.choices[0]?.delta?.content;
-        if (delta) yield delta;
-      }
-    })();
-  }
-}
-
-export function getOpenRouterClient(): OpenRouterClient {
-  const apiKey = process.env.OPENROUTER_API_KEY;
-  if (!apiKey) {
-    throw new Error('OPENROUTER_API_KEY environment variable is not set');
-  }
-  return new OpenRouterClient(apiKey);
 }

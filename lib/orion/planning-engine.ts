@@ -1,4 +1,4 @@
-import { Plan, Task, ExecutionState, AgentType } from './types';
+import { Plan, ExecutionState, AgentType } from './types';
 import { SharedMemory } from './shared-memory';
 import { PlannerAgent } from './agents/planner';
 
@@ -30,24 +30,6 @@ export class PlanningEngine {
 
   getCurrentPlan(): Plan | null {
     return this.currentPlan;
-  }
-
-  getNextTask(): Task | null {
-    if (!this.currentPlan) return null;
-
-    // Find first pending task
-    const pendingTask = this.currentPlan.tasks.find((t) => t.status === 'pending');
-    if (pendingTask) {
-      this.executionState.currentTaskId = pendingTask.id;
-      this.updateExecutionState();
-    }
-
-    return pendingTask || null;
-  }
-
-  getTasksByAgent(agentType: AgentType): Task[] {
-    if (!this.currentPlan) return [];
-    return this.currentPlan.tasks.filter((t) => t.assignedTo === agentType);
   }
 
   markTaskComplete(taskId: string, result: string | unknown): void {

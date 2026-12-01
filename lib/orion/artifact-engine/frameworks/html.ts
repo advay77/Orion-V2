@@ -3,7 +3,7 @@ import type { FrameworkDefinition, VFSMap, ValidationResult } from '../types';
 export const htmlFramework: FrameworkDefinition = {
   id: 'html',
   name: 'HTML/Vanilla JS',
-  detect(paths: string[], content: Record<string, string>): number {
+  detect(paths: string[]): number {
     let score = 0;
     if (paths.some(p => p.endsWith('.html'))) score += 0.6;
     if (paths.some(p => p.endsWith('.css'))) score += 0.2;

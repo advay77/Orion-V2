@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useMemo } from 'react';
-import { Plan } from '@/lib/orion';
+import type { Plan, ArtifactsPayload, TaskResultView } from '@/lib/orion';
 import { motion } from 'framer-motion';
 import { Eye, Code, Files, ListTodo, Download, Loader2, FolderOpen } from 'lucide-react';
 import { FileExplorer } from '@/components/ide/file-explorer';
@@ -11,14 +11,8 @@ import { VirtualFileSystem as VFS, VFSNode, VFSFile, VFSMap } from '@/lib/orion/
 
 interface ArtifactWorkspaceProps {
   plan: Plan | null;
-  artifacts?: {
-    manifest: any;
-    vfs: Record<string, VFSFile>;
-    validation: any;
-    framework: string;
-    previewable: boolean;
-  } | null | Record<string, any>;
-  taskResults?: Record<string, any>;
+  artifacts?: ArtifactsPayload | null;
+  taskResults?: Record<string, TaskResultView>;
 }
 
 type TabType = 'preview' | 'code' | 'files' | 'execution' | 'download';
@@ -31,12 +25,30 @@ interface FileNode {
   content?: string;
 }
 
+function convertVFSNodeToFileNode(nodes: VFSNode[]): FileNode[] {
+  return nodes.map((node) => {
+    if (node.type === 'file') {
+      return {
+        name: node.name,
+        type: 'file',
+        language: node.file?.language,
+        content: node.file?.content,
+      };
+    }
+    return {
+      name: node.name,
+      type: 'folder',
+      children: node.children ? convertVFSNodeToFileNode(node.children) : [],
+    };
+  });
+}
+
 export function ArtifactWorkspace({ plan, artifacts: backendArtifacts }: ArtifactWorkspaceProps) {
   const [activeTab, setActiveTab] = useState<TabType>('execution');
   const [selectedFile, setSelectedFile] = useState<string | null>(null);
 
   const parsedArtifacts = useMemo(() => {
-    if (backendArtifacts && 'vfs' in backendArtifacts && backendArtifacts.vfs) {
+    if (backendArtifacts?.vfs) {
       const vfsMap = new Map(Object.entries(backendArtifacts.vfs)) as VFSMap;
       const tree = VFS.buildTree(vfsMap);
       return convertVFSNodeToFileNode(tree);
@@ -46,23 +58,6 @@ export function ArtifactWorkspace({ plan, artifacts: backendArtifacts }: Artifac
 
   const hasArtifacts = parsedArtifacts.length > 0;
 
-  function convertVFSNodeToFileNode(nodes: VFSNode[]): FileNode[] {
-    return nodes.map((node) => {
-      if (node.type === 'file') {
-        return {
-          name: node.name,
-          type: 'file',
-          language: node.file?.language,
-          content: node.file?.content,
-        };
-      }
-      return {
-        name: node.name,
-        type: 'folder',
-        children: node.children ? convertVFSNodeToFileNode(node.children) : [],
-      };
-    });
-  }
 
   const getFileByPath = (
     files: FileNode[],
@@ -131,8 +126,8 @@ export function ArtifactWorkspace({ plan, artifacts: backendArtifacts }: Artifac
         return (
           <PreviewPanel
             files={parsedArtifacts}
-            vfs={'vfs' in backendArtifacts ? backendArtifacts.vfs : {}}
-            manifest={'manifest' in backendArtifacts ? backendArtifacts.manifest : undefined}
+            vfs={backendArtifacts.vfs}
+            manifest={backendArtifacts.manifest}
           />
         );
 
@@ -176,7 +171,6 @@ export function ArtifactWorkspace({ plan, artifacts: backendArtifacts }: Artifac
           <div className="h-full p-4 overflow-auto space-y-3">
             <h3 className="text-sm font-medium text-orion-paper">Execution log</h3>
             {backendArtifacts &&
-              'validation' in backendArtifacts &&
               ((backendArtifacts.validation?.warnings?.length ?? 0) > 0 ||
                 (backendArtifacts.validation?.errors?.length ?? 0) > 0) && (
                 <div className="p-3 border border-orion-hairline rounded-md bg-orion-elevated/50 space-y-2">
@@ -254,7 +248,7 @@ export function ArtifactWorkspace({ plan, artifacts: backendArtifacts }: Artifac
                   const JSZip = (await import('jszip')).default;
                   const zip = new JSZip();
 
-                  for (const [filePath, fileData] of Object.entries(vfs) as [string, any][]) {
+                  for (const [filePath, fileData] of Object.entries(vfs) as [string, VFSFile][]) {
                     const content = fileData?.content ?? '';
                     zip.file(filePath.replace(/^\//, ''), content);
                   }

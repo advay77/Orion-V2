@@ -5,6 +5,7 @@ import {
   VirtualFileSystem,
   hasExtractableCode,
   isSkippedTaskResult,
+  type TaskMetadata,
 } from '@/lib/orion';
 import { NextRequest } from 'next/server';
 
@@ -70,7 +71,8 @@ export async function POST(request: NextRequest) {
 
   (async () => {
     try {
-      const orion = createOrionSystem();
+      // Stop paying for LLM calls as soon as the browser disconnects or presses Stop.
+      const orion = createOrionSystem({ signal: request.signal });
       const artifactEngine = new ArtifactEngine();
 
       orion.onExecutionUpdate(async (status: string, data: unknown) => {
@@ -83,7 +85,7 @@ export async function POST(request: NextRequest) {
       const executionState = orion.getExecutionState();
       const summary = orion.getPlanSummary();
       const memory = orion.getSharedMemory();
-      const taskLogs = (memory as any).taskExecutionLog || [];
+      const taskLogs = (memory.taskExecutionLog as TaskMetadata[] | undefined) ?? [];
 
       const engineResults: ReturnType<ArtifactEngine['process']>[] = [];
       const taskResults: Record<string, unknown> = {};
@@ -119,12 +121,10 @@ export async function POST(request: NextRequest) {
 
         let engineResult: ReturnType<ArtifactEngine['process']> | null = null;
         if (shouldProcess) {
-          if (task.assignedTo === 'engineering' || hasExtractableCode(resultStr)) {
-            engineResult = artifactEngine.process(resultStr);
-            if (engineResult.vfs.size > 0) {
-              if (task.assignedTo === 'engineering') engineResults.unshift(engineResult);
-              else engineResults.push(engineResult);
-            }
+          engineResult = artifactEngine.process(resultStr);
+          if (engineResult.vfs.size > 0) {
+            if (task.assignedTo === 'engineering') engineResults.unshift(engineResult);
+            else engineResults.push(engineResult);
           }
         }
 
@@ -168,23 +168,12 @@ export async function POST(request: NextRequest) {
         }
       }
 
-      const totalCost = taskLogs.reduce(
-        (sum: number, log: any) => sum + (log.actualCost || 0),
-        0,
-      );
-      const estimatedCost = taskLogs.reduce(
-        (sum: number, log: any) => sum + (log.estimatedCost || 0),
-        0,
-      );
-      const avgConfidence =
-        taskLogs.length > 0
-          ? taskLogs.reduce((sum: number, log: any) => sum + (log.confidence || 0), 0) /
-            taskLogs.length
-          : 0;
-      const totalLatency = taskLogs.reduce(
-        (sum: number, log: any) => sum + (log.latency || 0),
-        0,
-      );
+      const sum = (pick: (log: TaskMetadata) => number) =>
+        taskLogs.reduce((total, log) => total + (pick(log) || 0), 0);
+      const totalCost = sum((log) => log.actualCost);
+      const estimatedCost = sum((log) => log.estimatedCost);
+      const avgConfidence = taskLogs.length > 0 ? sum((log) => log.confidence) / taskLogs.length : 0;
+      const totalLatency = sum((log) => log.latency);
 
       await write('result', {
         success: true,
@@ -221,6 +210,7 @@ export async function POST(request: NextRequest) {
         executionLog: taskLogs,
       });
     } catch (error) {
+      if (request.signal.aborted) return; // client is gone; nothing to report to
       await write('error', {
         error: error instanceof Error ? error.message : 'Failed to execute plan',
         code: 'EXECUTION_ERROR',

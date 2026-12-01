@@ -51,7 +51,7 @@ You type an objective
         ↓
  Engineering output → Artifact Engine (parse → normalize → VFS)
         ↓
- Browser IDE: file tree · Monaco editor · iframe preview · ZIP export
+ Browser IDE: file tree · code viewer · sandboxed iframe preview · ZIP export
 ```
 
 **Shared memory (in-request):** agents pass context (plan, analysis, model used) so engineering can use research instead of starting from zero. One failed research task does not silently poison the whole run — the orchestrator marks failure and continues in a degraded path when possible.
@@ -66,7 +66,8 @@ You type an objective
 - **Research web-fetch** — if the objective contains URLs, snippets are injected; otherwise analysis is labeled model-only
 - **Artifact IDE** — path-tagged code fences → virtual filesystem → preview + ZIP
 - **Honest confidence** — blends router confidence with success / output length (not fake 99% every time)
-- **Tests + CI** — Vitest unit tests and GitHub Actions (`typecheck` + `test`)
+- **Tests + CI** — Vitest unit tests and GitHub Actions (`lint`, `typecheck`, `test`, `build`, `npm audit`)
+- **Safety rails** — generated previews run in a sandboxed iframe without same-origin access; research fetches block private/internal addresses (SSRF guard); runs stop when the browser disconnects
 
 ---
 
@@ -175,8 +176,7 @@ lib/orion/            Brain of the system
 | Route | Purpose |
 |-------|---------|
 | `POST /api/orion/execute` | Run an objective; streams SSE (`planning`, `plan_created`, `task_*`, `result`, …) |
-| `GET/POST /api/orion/plan` | Plan helpers |
-| `GET /api/orion/state` | Snapshot of execution state |
+| `GET /api/orion/state` | Health check |
 
 Execute is rate-limited per IP (see [`proxy.ts`](proxy.ts)). Errors return a consistent shape: `{ error, code, retryAfter? }`.
 

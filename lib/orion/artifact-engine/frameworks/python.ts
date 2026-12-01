@@ -1,9 +1,9 @@
-import type { FrameworkDefinition, VFSMap, ValidationResult } from '../types';
+import type { FrameworkDefinition, ValidationResult } from '../types';
 
 export const pythonFramework: FrameworkDefinition = {
   id: 'python',
   name: 'Python (Generic)',
-  detect(paths: string[], content: Record<string, string>): number {
+  detect(paths: string[]): number {
     let score = 0;
     if (paths.some(p => p.endsWith('.py'))) score += 0.5;
     if (paths.includes('requirements.txt')) score += 0.3;
@@ -15,13 +15,7 @@ export const pythonFramework: FrameworkDefinition = {
   entryFile: 'main.py',
   previewable: false,
   requiredFiles: [],
-  validateStructure(vfs: VFSMap): ValidationResult {
-    const warnings: string[] = [];
-    const errors: string[] = [];
-    return {
-      valid: errors.length === 0,
-      warnings,
-      errors,
-    };
+  validateStructure(): ValidationResult {
+    return { valid: true, warnings: [], errors: [] };
   },
 };

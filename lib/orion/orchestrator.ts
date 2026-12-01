@@ -7,7 +7,7 @@ import { MarketingAgent } from './agents/marketing';
 import { SharedMemory } from './shared-memory';
 import { ModelRouter } from './model-router';
 import { OpenRouterClient, normalizeModelSlug } from './openrouter-client';
-import { CostEngine } from './cost-engine';
+import { CostEngine, type TokenUsage } from './cost-engine';
 import { ConfidenceCalculator } from './confidence';
 
 export class Orchestrator {
@@ -16,6 +16,7 @@ export class Orchestrator {
   private sharedMemory: SharedMemory;
   private executionCallbacks: Array<(status: string, data: unknown) => void> = [];
   private modelRouter: ModelRouter;
+  private signal?: AbortSignal;
 
   constructor(
     planningEngine: PlanningEngine,
@@ -23,8 +24,10 @@ export class Orchestrator {
     researchAgent: ResearchAgent,
     marketingAgent: MarketingAgent,
     sharedMemory: SharedMemory,
-    openRouterClient?: OpenRouterClient,
+    openRouterClient: OpenRouterClient,
+    signal?: AbortSignal,
   ) {
+    this.signal = signal;
     this.planningEngine = planningEngine;
     this.sharedMemory = sharedMemory;
     this.agents = new Map([
@@ -32,7 +35,7 @@ export class Orchestrator {
       ['research', researchAgent],
       ['marketing', marketingAgent],
     ] as [string, BaseAgent][]);
-    this.modelRouter = new ModelRouter(openRouterClient || new OpenRouterClient(process.env.OPENROUTER_API_KEY || ''));
+    this.modelRouter = new ModelRouter(openRouterClient);
   }
 
   onExecutionUpdate(callback: (status: string, data: unknown) => void): void {
@@ -70,6 +73,7 @@ export class Orchestrator {
     const executionWaves = this.buildExecutionWaves(tasks);
     
     for (let waveIndex = 0; waveIndex < executionWaves.length; waveIndex++) {
+      this.throwIfAborted();
       const wave = executionWaves[waveIndex];
       
       this.notifyUpdate('wave_start', {
@@ -85,6 +89,14 @@ export class Orchestrator {
         waveNumber: waveIndex + 1,
         completedTasks: this.sharedMemory.getTaskExecutionLog().length,
       });
+    }
+  }
+
+  private throwIfAborted(): void {
+    if (this.signal?.aborted) {
+      const err = new Error('Run cancelled');
+      err.name = 'AbortError';
+      throw err;
     }
   }
 
@@ -130,7 +142,9 @@ export class Orchestrator {
     plan: Plan,
     task: Task,
     priority: 'speed' | 'quality' | 'cost' | 'balanced',
-    maxRetries: number = 2
+    // OpenRouterClient already retries transient errors (backoff + model fallback),
+    // so one extra attempt here is enough; more just multiplies paid LLM calls.
+    maxRetries: number = 1,
   ): Promise<void> {
     if (!task.assignedTo) return;
 
@@ -144,17 +158,18 @@ export class Orchestrator {
     let lastError: Error | null = null;
 
     for (let attempt = 0; attempt <= maxRetries; attempt++) {
+      if (this.signal?.aborted) return;
       try {
         const startTime = Date.now();
-        
+
         this.notifyUpdate('task_start', {
           taskId: task.id,
           description: task.description,
           attempt: attempt + 1,
         });
 
-        const agent = this.agents.get(task.assignedTo);
-        if (!agent) {
+        const baseAgent = this.agents.get(task.assignedTo);
+        if (!baseAgent) {
           throw new Error(`No agent found for ${task.assignedTo}`);
         }
 
@@ -171,9 +186,8 @@ export class Orchestrator {
             : modelSelection.fallbackModels[attempt - 1] || modelSelection.selectedModel,
         );
 
-        agent.configureRuntime({
+        const agent = baseAgent.withRuntime({
           model: activeModel,
-          fallbacks: modelSelection.fallbackModels.map(normalizeModelSlug),
           maxTokens: modelSelection.maxTokens,
           temperature: modelSelection.temperature,
         });
@@ -198,15 +212,13 @@ export class Orchestrator {
         const latency = Date.now() - startTime;
 
         if (response.success) {
-          const usage = this.sharedMemory.get(`task_${task.id}_usage`) as
-            | { total_tokens?: number; prompt_tokens?: number; completion_tokens?: number }
-            | undefined;
+          const usage = this.sharedMemory.get(`task_${task.id}_usage`) as TokenUsage | undefined;
           const modelUsed =
             (this.sharedMemory.get(`task_${task.id}_model`) as string) || activeModel;
 
           const resultStr =
             typeof response.result === 'string' ? response.result : JSON.stringify(response.result);
-          const actualCost = CostEngine.calculateActualCost(modelUsed, usage as any, resultStr.length);
+          const actualCost = CostEngine.calculateActualCost(modelUsed, usage, resultStr.length);
           const tokens = usage?.total_tokens ?? CostEngine.estimateTokens(resultStr);
 
           const confidence = ConfidenceCalculator.blendTaskConfidence({
@@ -255,6 +267,7 @@ export class Orchestrator {
         }
       } catch (error) {
         lastError = error instanceof Error ? error : new Error('Unknown error');
+        if (this.signal?.aborted) return;
 
         if (attempt < maxRetries) {
           await new Promise((resolve) => setTimeout(resolve, 1000));

@@ -1,5 +1,5 @@
 import { BaseAgent } from '../base-agent';
-import { Plan, Task } from '../types';
+import { Plan } from '../types';
 import { OpenRouterClient } from '../openrouter-client';
 import { SharedMemory } from '../shared-memory';
 import { IntentClassifier } from '../intent-classifier';

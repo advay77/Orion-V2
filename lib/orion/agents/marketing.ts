@@ -11,7 +11,7 @@ export class MarketingAgent extends BaseAgent {
   getSystemPrompt(): string {
     // Get intent constraints from shared memory
     const constraints = this.sharedMemory.get('task_constraints') as string[] || [];
-    const intentClassification = this.sharedMemory.get('intent_classification') as any;
+    const intentClassification = this.getIntent();
     const isUIClone = intentClassification?.intent === 'UI_CLONE';
 
     let constraintText = '';
@@ -76,54 +76,4 @@ Return ONLY valid JSON with no markdown formatting:
     }
   }
 
-  async createMarketingStrategy(product: string): Promise<string> {
-    const systemPrompt = this.getSystemPrompt();
-
-    const response = await this.openRouterClient.chat(
-      this.model,
-      [
-        {
-          role: 'user',
-          content: `Create a comprehensive marketing strategy for: ${product}`,
-        },
-      ],
-      systemPrompt,
-    );
-
-    return response.content;
-  }
-
-  async generateCopywriting(context: string): Promise<string> {
-    const systemPrompt = this.getSystemPrompt();
-
-    const response = await this.openRouterClient.chat(
-      this.model,
-      [
-        {
-          role: 'user',
-          content: `Write compelling copy for: ${context}`,
-        },
-      ],
-      systemPrompt,
-    );
-
-    return response.content;
-  }
-
-  async planCampaign(objective: string): Promise<string> {
-    const systemPrompt = this.getSystemPrompt();
-
-    const response = await this.openRouterClient.chat(
-      this.model,
-      [
-        {
-          role: 'user',
-          content: `Plan a marketing campaign for: ${objective}`,
-        },
-      ],
-      systemPrompt,
-    );
-
-    return response.content;
-  }
 }

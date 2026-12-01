@@ -1,4 +1,4 @@
-import type { FrameworkDefinition, VFSMap, ValidationResult } from '../types';
+import type { FrameworkDefinition, ValidationResult } from '../types';
 
 export const viteFramework: FrameworkDefinition = {
   id: 'vite',
@@ -24,13 +24,7 @@ export const viteFramework: FrameworkDefinition = {
   previewFile: 'index.html',
   previewable: true,
   requiredFiles: ['vite.config.ts', 'package.json'],
-  validateStructure(vfs: VFSMap): ValidationResult {
-    const warnings: string[] = [];
-    const errors: string[] = [];
-    return {
-      valid: errors.length === 0,
-      warnings,
-      errors,
-    };
+  validateStructure(): ValidationResult {
+    return { valid: true, warnings: [], errors: [] };
   },
 };

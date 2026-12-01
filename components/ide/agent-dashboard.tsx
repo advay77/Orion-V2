@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { Plan, ExecutionState } from '@/lib/orion';
+import type { Plan, ExecutionState, AgentType, TaskResultView } from '@/lib/orion';
 import { motion, AnimatePresence } from 'framer-motion';
 import { CheckCircle, XCircle, Loader2, ChevronDown, ChevronUp } from 'lucide-react';
 
@@ -16,7 +16,7 @@ interface AgentDashboardProps {
     inProgress: number;
   };
   memory: Record<string, unknown>;
-  taskResults?: Record<string, any>;
+  taskResults?: Record<string, TaskResultView>;
   metrics?: {
     totalTasks: number;
     completedTasks: number;
@@ -100,7 +100,7 @@ export function AgentDashboard({ plan, state, summary, memory, metrics }: AgentD
   };
 
   const getAgentMetrics = (agentId: string): AgentMetrics => {
-    const isRunning = state.runningAgents.includes(agentId as any);
+    const isRunning = state.runningAgents.includes(agentId as AgentType);
     const tasks = plan?.tasks.filter((t) => t.assignedTo === agentId) || [];
     const completedTasks = tasks.filter((t) => t.status === 'completed');
     const failedTasks = tasks.filter((t) => t.status === 'failed');
@@ -156,8 +156,8 @@ export function AgentDashboard({ plan, state, summary, memory, metrics }: AgentD
       }
 
       let tokens = meta?.tokens ?? 0;
-      let tokensIsEst = !(meta?.tokens != null && meta.tokens > 0);
-      let tokensFormula = !tokensIsEst
+      const tokensIsEst = !(meta?.tokens != null && meta.tokens > 0);
+      const tokensFormula = !tokensIsEst
         ? 'From task metadata.tokens'
         : `Estimate ≈ ${Math.round((task.description?.length || 40) * 1.3)} tokens`;
 
@@ -169,8 +169,8 @@ export function AgentDashboard({ plan, state, summary, memory, metrics }: AgentD
 
       const reportedCost = meta?.actualCost ?? meta?.estimatedCost;
       let cost = reportedCost ?? 0;
-      let costIsEst = reportedCost == null || (meta?.actualCost == null && meta?.estimatedCost != null);
-      let costFormula =
+      const costIsEst = reportedCost == null || (meta?.actualCost == null && meta?.estimatedCost != null);
+      const costFormula =
         meta?.actualCost != null
           ? 'From metadata.actualCost'
           : meta?.estimatedCost != null
@@ -184,8 +184,8 @@ export function AgentDashboard({ plan, state, summary, memory, metrics }: AgentD
       }
 
       let confidence = meta?.confidence != null ? Math.round(meta.confidence * 100) : 0;
-      let confidenceIsEst = meta?.confidence == null;
-      let confidenceFormula =
+      const confidenceIsEst = meta?.confidence == null;
+      const confidenceFormula =
         meta?.confidence != null ? 'Agent confidence score' : 'Default until task completes';
 
       if (meta?.confidence == null && task.status === 'completed') {
