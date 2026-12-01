@@ -42,15 +42,15 @@ export function CodeEditor({ file }: CodeEditorProps) {
           {file.language || file.name.split('.').pop() || 'text'}
         </span>
       </div>
-      <div className="flex-1 min-h-0 overflow-auto bg-[#0f1218]">
+      <div className="flex-1 min-h-0 overflow-auto bg-orion-panel">
         <table className="w-full border-collapse font-mono text-[13px] leading-5">
           <tbody>
             {lines.map((line, i) => (
               <tr key={i} className="hover:bg-white/[0.03]">
-                <td className="select-none align-top text-right pr-3 pl-3 py-0 text-muted-foreground/40 w-12 border-r border-white/5 sticky left-0 bg-[#0f1218]">
+                <td className="select-none align-top text-right pr-3 pl-3 py-0 text-muted-foreground/40 w-12 border-r border-white/5 sticky left-0 bg-orion-panel">
                   {i + 1}
                 </td>
-                <td className="align-top pl-3 pr-4 py-0 text-[#d7dde8] whitespace-pre">
+                <td className="align-top pl-3 pr-4 py-0 text-foreground whitespace-pre">
                   {line.length > 0 ? line : ' '}
                 </td>
               </tr>

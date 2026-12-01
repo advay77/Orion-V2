@@ -8,6 +8,7 @@ import {
   type TaskMetadata,
 } from '@/lib/orion';
 import { NextRequest } from 'next/server';
+import { currentUser } from '@/auth';
 
 export const runtime = 'nodejs';
 export const maxDuration = 300;
@@ -41,7 +42,31 @@ function toResultString(result: unknown): string {
   return typeof result === 'string' ? result : JSON.stringify(result);
 }
 
+/**
+ * Reject cross-site requests. Session cookies are SameSite=Lax already; this
+ * also blocks text/plain form posts that smuggle a JSON body.
+ */
+function isSameOriginJson(request: NextRequest): boolean {
+  const contentType = request.headers.get('content-type') ?? '';
+  if (!contentType.toLowerCase().startsWith('application/json')) return false;
+  const origin = request.headers.get('origin');
+  if (!origin) return request.headers.get('sec-fetch-site') !== 'cross-site';
+  try {
+    return new URL(origin).host === request.headers.get('host');
+  } catch {
+    return false;
+  }
+}
+
 export async function POST(request: NextRequest) {
+  if (!isSameOriginJson(request)) {
+    return jsonError(403, 'Cross-site requests are not allowed', 'FORBIDDEN');
+  }
+  const user = await currentUser();
+  if (!user) {
+    return jsonError(401, 'Sign in with an allowed GitHub account to run Orion', 'UNAUTHORIZED');
+  }
+
   let raw: unknown;
   try {
     raw = await request.json();

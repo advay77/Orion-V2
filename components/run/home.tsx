@@ -1,5 +1,6 @@
 'use client';
 
+import type { ReactNode } from 'react';
 import { ArrowRight } from 'lucide-react';
 import type { AgentType } from '@/lib/orion/types';
 import type { Priority } from '@/lib/orion/client/run-state';
@@ -42,15 +43,17 @@ interface HomeProps {
   onObjectiveChange: (value: string) => void;
   onPriorityChange: (value: Priority) => void;
   onRun: (objective?: string) => void;
+  account?: ReactNode;
 }
 
-export function Home({ objective, priority, onObjectiveChange, onPriorityChange, onRun }: HomeProps) {
+export function Home({ objective, priority, onObjectiveChange, onPriorityChange, onRun, account }: HomeProps) {
   const tooShort = objective.trim().length < 10;
   const hint = PRIORITIES.find((p) => p.id === priority)?.hint;
 
   return (
-    <div className="min-h-screen flex justify-center">
-      <div className="w-full max-w-[1080px] px-6 sm:px-8 py-12 sm:py-16 flex flex-col gap-10">
+    <div className="min-h-screen flex flex-col items-center">
+      {account && <div className="w-full flex justify-end px-5 pt-5">{account}</div>}
+      <div className="w-full max-w-[1080px] px-6 sm:px-8 pt-4 pb-12 sm:pb-16 flex flex-col gap-10">
         <section className="flex flex-wrap items-center justify-between gap-8">
           <div className="flex-[1_1_520px] flex flex-col gap-4">
             <Wordmark size="lg" />
@@ -112,7 +115,7 @@ export function Home({ objective, priority, onObjectiveChange, onPriorityChange,
                   aria-checked={priority === p.id}
                   onClick={() => onPriorityChange(p.id)}
                   className={`h-10 px-3.5 rounded-[9px] text-[13px] font-medium transition-colors ${
-                    priority === p.id ? 'bg-orion-ink/25 text-[#e3deff]' : 'text-muted-foreground hover:text-foreground'
+                    priority === p.id ? 'bg-orion-ink/25 text-orion-brand-fg' : 'text-muted-foreground hover:text-foreground'
                   }`}
                 >
                   {p.label}

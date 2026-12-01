@@ -32,7 +32,7 @@ Real work looks different:
 - Students / portfolio projects that need something clearer than “wrapper around one LLM”
 - Anyone experimenting with **OpenRouter routing**, priorities (quality vs cost), and artifact IDEs
 
-Not for (yet): multi-user auth, persistent DB of past runs, production SaaS tenancy. Those are out of scope for this console.
+Not for (yet): persistent DB of past runs, production SaaS tenancy. Those are out of scope for this console. Access is limited to an allowlist of GitHub accounts.
 
 ---
 
@@ -68,6 +68,8 @@ You type an objective
 - **Artifact workspace** — path-tagged code fences → virtual filesystem → files, preview, copy, ZIP
 - **Honest confidence** — blends router confidence with success / output length (not fake 99% every time)
 - **Tests + CI** — Vitest unit tests and GitHub Actions (`lint`, `typecheck`, `test`, `build`, `npm audit`)
+- **Sign-in** — GitHub OAuth (Auth.js), allowlist re-checked on every run, fail-closed when unset
+- **Dark / light theme** — follows your system setting, toggle saved per browser
 - **Safety rails** — generated previews run in a sandboxed iframe without same-origin access; research fetches block private/internal addresses (SSRF guard); runs stop when the browser disconnects
 
 ---
@@ -98,6 +100,12 @@ Create a `.env` file in the project root (never commit this):
 
 ```env
 OPENROUTER_API_KEY=sk-or-your-key-here
+
+# Sign-in (GitHub OAuth). See SETUP_GUIDE.md for creating the OAuth App.
+AUTH_SECRET=generated-secret
+AUTH_GITHUB_ID=your-oauth-client-id
+AUTH_GITHUB_SECRET=your-oauth-client-secret
+ORION_ALLOWED_USERS=your-github-username
 ```
 
 Optional model overrides (defaults are paid workhorses):
@@ -235,7 +243,7 @@ Delete `node_modules`, reinstall (`npm install`), restart `npm run dev`. More ti
 
 ## Honest limits
 
-- No login, no multi-tenant storage  
+- GitHub sign-in with an allowlist; no multi-tenant storage  
 - Generated code is **not** run through a full sandbox lint/test loop  
 - Preview quality depends on what the model emitted into the VFS  
 - Cost scales with model priority and task count — watch your OpenRouter usage  

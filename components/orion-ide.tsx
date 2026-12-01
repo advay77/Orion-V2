@@ -4,6 +4,9 @@ import { useEffect, useRef, useState } from 'react';
 import { Home } from '@/components/run/home';
 import { RunView } from '@/components/run/run-view';
 import { ErrorBoundary } from '@/components/error-boundary';
+import { ThemeToggle } from '@/components/theme-toggle';
+import { UserMenu } from '@/components/auth/user-menu';
+import type { OrionUser } from '@/auth';
 import {
   initialRunState,
   reduceRunEvent,
@@ -40,7 +43,7 @@ async function readSSE(body: ReadableStream<Uint8Array>, onEvent: (event: string
   }
 }
 
-export function OrionIDE() {
+export function OrionIDE({ user }: { user: OrionUser }) {
   const [objective, setObjective] = useState('');
   const [priority, setPriority] = useState<Priority>('balanced');
   const [run, setRun] = useState<RunState | null>(null);
@@ -67,6 +70,11 @@ export function OrionIDE() {
         body: JSON.stringify({ objective: text, priority }),
         signal: controller.signal,
       });
+      if (response.status === 401) {
+        // Session expired or access was revoked: go back to the sign-in screen.
+        window.location.reload();
+        return;
+      }
       if (!response.ok) {
         const err = await response.json().catch(() => ({}));
         const msg =
@@ -116,10 +124,17 @@ export function OrionIDE() {
     setTimeout(() => URL.revokeObjectURL(url), 10_000);
   }
 
+  const account = (
+    <div className="flex items-center gap-2">
+      <ThemeToggle />
+      <UserMenu user={user} />
+    </div>
+  );
+
   return (
     <ErrorBoundary>
       {run ? (
-        <RunView run={run} onStop={stop} onNewRun={newRun} onDownload={downloadZip} />
+        <RunView run={run} onStop={stop} onNewRun={newRun} onDownload={downloadZip} account={account} />
       ) : (
         <Home
           objective={objective}
@@ -127,6 +142,7 @@ export function OrionIDE() {
           onObjectiveChange={setObjective}
           onPriorityChange={setPriority}
           onRun={start}
+          account={account}
         />
       )}
     </ErrorBoundary>

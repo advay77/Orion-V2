@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { ArrowRight, Check, Download, Square } from 'lucide-react';
 import type { AgentType } from '@/lib/orion/types';
 import {
@@ -36,18 +36,19 @@ interface RunViewProps {
   onStop: () => void;
   onNewRun: () => void;
   onDownload: () => void;
+  account?: ReactNode;
 }
 
-export function RunView({ run, onStop, onNewRun, onDownload }: RunViewProps) {
+export function RunView({ run, onStop, onNewRun, onDownload, account }: RunViewProps) {
   const elapsed = useElapsed(run);
   const live = isLive(run);
 
   return (
     <div className="min-h-screen flex flex-col">
-      <RunHeader run={run} elapsed={elapsed} onStop={onStop} onNewRun={onNewRun} onDownload={onDownload} />
+      <RunHeader run={run} elapsed={elapsed} onStop={onStop} onNewRun={onNewRun} onDownload={onDownload} account={account} />
 
       {run.error && (
-        <div role="alert" className="px-7 py-3 border-b border-[#3a2226] bg-[#1c1013] text-sm text-[#ffb4b4]">
+        <div role="alert" className="px-7 py-3 border-b border-bad-border bg-bad-bg text-sm text-bad-fg">
           {run.error}
         </div>
       )}
@@ -83,6 +84,7 @@ function RunHeader({
   onStop,
   onNewRun,
   onDownload,
+  account,
 }: { run: RunState; elapsed: number } & Omit<RunViewProps, 'run'>) {
   const live = isLive(run);
   const priority = PRIORITIES.find((p) => p.id === run.priority)?.label ?? run.priority;
@@ -113,7 +115,7 @@ function RunHeader({
         <button
           type="button"
           onClick={onStop}
-          className="h-10 px-4 rounded-[10px] border border-[#3a2a2e] text-[#ff9a9a] text-sm font-medium flex items-center gap-2 hover:bg-[#1c1013]"
+          className="h-10 px-4 rounded-[10px] border border-bad-border text-bad-fg text-sm font-medium flex items-center gap-2 hover:bg-bad-bg"
         >
           <Square className="size-3.5" aria-hidden="true" />
           Stop
@@ -139,6 +141,7 @@ function RunHeader({
           )}
         </div>
       )}
+      {account}
     </header>
   );
 }
@@ -146,9 +149,9 @@ function RunHeader({
 function StatusChip({ run, elapsed }: { run: RunState; elapsed: number }) {
   if (isLive(run)) {
     return (
-      <span className="flex items-center gap-2 px-3.5 py-2 rounded-full bg-[#1f1a10] border border-[#4a3a18]" role="status">
+      <span className="flex items-center gap-2 px-3.5 py-2 rounded-full bg-warn-bg border border-warn-border" role="status">
         <span className="size-2 rounded-full bg-orion-warn orion-pulse" aria-hidden="true" />
-        <span className="text-[13px] font-medium text-[#ffcf85] tabular-nums">
+        <span className="text-[13px] font-medium text-warn-fg tabular-nums">
           {run.phase === 'planning' ? 'Planning' : 'Running'} · {formatSeconds(elapsed)}
         </span>
       </span>
@@ -156,16 +159,16 @@ function StatusChip({ run, elapsed }: { run: RunState; elapsed: number }) {
   }
   if (run.phase === 'done') {
     return (
-      <span className="flex items-center gap-2 px-3.5 py-2 rounded-full bg-[#0f2119] border border-[#1f4a36]" role="status">
+      <span className="flex items-center gap-2 px-3.5 py-2 rounded-full bg-ok-bg border border-ok-border" role="status">
         <Check className="size-3.5 text-orion-ok" aria-hidden="true" />
-        <span className="text-[13px] font-medium text-[#8eebc0]">Done in {formatSeconds(elapsed)}</span>
+        <span className="text-[13px] font-medium text-ok-fg">Done in {formatSeconds(elapsed)}</span>
       </span>
     );
   }
   return (
-    <span className="flex items-center gap-2 px-3.5 py-2 rounded-full bg-[#1c1013] border border-[#3a2226]" role="status">
+    <span className="flex items-center gap-2 px-3.5 py-2 rounded-full bg-bad-bg border border-bad-border" role="status">
       <span className="size-2 rounded-full bg-orion-bad" aria-hidden="true" />
-      <span className="text-[13px] font-medium text-[#ffb4b4]">
+      <span className="text-[13px] font-medium text-bad-fg">
         {run.phase === 'stopped' ? 'Stopped' : 'Failed'} after {formatSeconds(elapsed)}
       </span>
     </span>
@@ -229,10 +232,10 @@ function Summary({ run }: { run: RunState }) {
   const tile = 'p-[18px] rounded-[14px] border flex flex-col gap-1.5';
   return (
     <section className="grid gap-3.5 grid-cols-2 lg:grid-cols-4" aria-label="Run summary">
-      <div className={`${tile} bg-[#0f2119] border-[#1f4a36]`}>
-        <span className="text-[13px] text-[#8eebc0]">Spent</span>
+      <div className={`${tile} bg-ok-bg border-ok-border`}>
+        <span className="text-[13px] text-ok-fg">Spent</span>
         <span className="font-display text-[34px] font-semibold tabular-nums leading-tight">{formatCost(spent)}</span>
-        <span className="text-xs text-[#8eebc0]">{saved != null ? `${saved}% less than premium-only` : 'Routing cost'}</span>
+        <span className="text-xs text-ok-fg">{saved != null ? `${saved}% less than premium-only` : 'Routing cost'}</span>
       </div>
       <div className={`${tile} bg-orion-elevated border-orion-hairline`}>
         <span className="text-[13px] text-muted-foreground">Premium-only would cost</span>
@@ -260,7 +263,7 @@ function ModelChip({ agent, model, dashed, struck }: { agent: AgentType; model: 
     <span
       title={model}
       className={`font-mono text-xs px-2 py-1 rounded-md border truncate max-w-full ${
-        struck ? 'border-[#3a2a2e] text-[#8a7f86] line-through' : `${AGENT_META[agent].border} ${AGENT_META[agent].text}`
+        struck ? 'border-bad-border text-orion-dim line-through' : `${AGENT_META[agent].border} ${AGENT_META[agent].text}`
       } ${dashed ? 'border-dashed' : ''}`}
     >
       {shortModel(model)}
@@ -279,7 +282,7 @@ function PlannerCard({ run }: { run: RunState }) {
           <AgentDot agent="planner" />
           Planner
         </span>
-        <span className={`text-xs ${ready ? 'text-orion-ok' : ended ? 'text-[#ff9a9a]' : 'text-[#ffcf85]'}`}>
+        <span className={`text-xs ${ready ? 'text-orion-ok' : ended ? 'text-bad-fg' : 'text-warn-fg'}`}>
           {ready ? 'Done' : ended ? 'Not finished' : 'Working'}
         </span>
       </div>
@@ -307,27 +310,27 @@ function TaskCard({ task, run }: { task: TaskView; run: RunState }) {
   const passedOver = task.alternatives.filter((a) => !task.failedModels.includes(a.model));
 
   const frame = running
-    ? 'bg-[#15140f] border-[#5a4720]'
+    ? 'bg-warn-bg border-warn-border'
     : queued
       ? 'border-dashed border-input'
       : task.status === 'failed'
-        ? 'bg-orion-elevated border-[#3a2226]'
+        ? 'bg-orion-elevated border-bad-border'
         : task.status === 'skipped'
           ? 'border-orion-hairline opacity-60'
           : 'bg-orion-elevated border-orion-hairline';
 
   const status = {
     queued: ['Queued', 'text-orion-dim'],
-    running: ['Working', 'text-[#ffcf85]'],
+    running: ['Working', 'text-warn-fg'],
     done: ['Done', 'text-orion-ok'],
-    failed: ['Failed', 'text-[#ff9a9a]'],
+    failed: ['Failed', 'text-bad-fg'],
     skipped: ['Skipped', 'text-orion-dim'],
   }[task.status];
 
   return (
     <article className={`p-4 rounded-[14px] border flex flex-col gap-3 min-w-0 ${frame}`}>
       <div className="flex items-center justify-between gap-2">
-        <span className={`flex items-center gap-2 font-semibold ${queued ? 'text-[#c4c9d4]' : ''}`}>
+        <span className={`flex items-center gap-2 font-semibold ${queued ? 'text-orion-subtle' : ''}`}>
           <AgentDot agent={task.agent} />
           {meta.label}
         </span>
@@ -352,12 +355,12 @@ function TaskCard({ task, run }: { task: TaskView; run: RunState }) {
           )}
 
           {task.failedModels.length > 0 && task.status !== 'failed' && (
-            <span className="text-xs leading-snug text-[#ffb4b4]">First model failed, switched automatically</span>
+            <span className="text-xs leading-snug text-bad-fg">First model failed, switched automatically</span>
           )}
           {task.reason && !queued && task.status !== 'failed' && (
             <span className="text-xs leading-snug text-muted-foreground">{task.reason}</span>
           )}
-          {task.status === 'failed' && <span className="text-xs leading-snug text-[#ffb4b4]">{task.error}</span>}
+          {task.status === 'failed' && <span className="text-xs leading-snug text-bad-fg">{task.error}</span>}
 
           {task.status === 'done' && passedOver.length > 0 && (
             <div className="flex flex-col gap-1 font-mono text-[11.5px] text-orion-dim">
@@ -436,7 +439,7 @@ function Timeline({ run, elapsed }: { run: RunState; elapsed: number }) {
           </div>
           {lanes.map((lane) => (
             <div key={lane.key} className="grid grid-cols-[110px_minmax(0,1fr)] gap-3.5 items-center">
-              <span className="text-[13px] text-[#c4c9d4] truncate">{lane.label}</span>
+              <span className="text-[13px] text-orion-subtle truncate">{lane.label}</span>
               <div className="relative h-[22px] rounded-md bg-orion-raised">
                 {lane.queued && <span className="absolute inset-y-1 left-1 right-1 rounded border border-dashed border-input" aria-label="queued" />}
                 {lane.segments.map((s, i) => (

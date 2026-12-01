@@ -65,7 +65,7 @@ export function WorkspacePanel({ run }: { run: RunState }) {
   ];
 
   return (
-    <aside className="flex-[1_1_420px] min-w-0 flex flex-col bg-[#0d1017] border-l border-orion-hairline min-h-[480px]">
+    <aside className="flex-[1_1_420px] min-w-0 flex flex-col bg-orion-panel border-l border-orion-hairline min-h-[480px]">
       <div role="tablist" aria-label="Workspace" className="flex gap-1 px-4 py-3 border-b border-orion-hairline">
         {tabs.map((t) => (
           <button
@@ -98,11 +98,11 @@ export function WorkspacePanel({ run }: { run: RunState }) {
                     item.tone === 'info' && item.agent ? AGENT_META[item.agent].dot : TONE_DOT[item.tone] ?? 'bg-orion-dim'
                   }`}
                 />
-                <span className={`text-[13px] leading-normal ${item.tone === 'error' ? 'text-[#ffb4b4]' : ''}`}>{item.text}</span>
+                <span className={`text-[13px] leading-normal ${item.tone === 'error' ? 'text-bad-fg' : ''}`}>{item.text}</span>
               </li>
             ))}
             {run.warnings.map((w) => (
-              <li key={w} className="text-[13px] leading-normal text-[#ffcf85] border border-[#4a3a18] rounded-lg p-3">
+              <li key={w} className="text-[13px] leading-normal text-warn-fg border border-warn-border rounded-lg p-3">
                 {w}
               </li>
             ))}
