@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { File, Folder, FolderOpen, ChevronRight, ChevronDown, FileCode, Image, FileText } from 'lucide-react';
+import { File, Folder, FolderOpen, ChevronRight, ChevronDown, FileCode, Image as ImageIcon, FileText } from 'lucide-react';
 
 interface FileNode {
   name: string;
@@ -48,7 +48,7 @@ export function FileExplorer({ files, selectedFile, onFileSelect }: FileExplorer
       case 'jpeg':
       case 'gif':
       case 'svg':
-        return <Image className="w-3.5 h-3.5 text-muted-foreground" />;
+        return <ImageIcon className="w-3.5 h-3.5 text-muted-foreground" />;
       case 'md':
       case 'txt':
         return <FileText className="w-3.5 h-3.5 text-muted-foreground" />;

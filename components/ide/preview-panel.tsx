@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from 'react';
 import { RefreshCw, ExternalLink } from 'lucide-react';
+import type { ArtifactManifest } from '@/lib/orion/artifact-engine/types';
 
 interface FileNode {
   name: string;
@@ -14,7 +15,11 @@ interface FileNode {
 interface PreviewPanelProps {
   files: FileNode[];
   vfs: Record<string, { content: string; language: string }>;
-  manifest: any;
+  manifest?: ArtifactManifest;
+}
+
+function escapeAttr(value: string): string {
+  return value.replace(/&/g, '&amp;').replace(/"/g, '&quot;');
 }
 
 function normalizeVfsPath(path: string): string {
@@ -149,7 +154,7 @@ export function PreviewPanel({ files, vfs, manifest }: PreviewPanelProps) {
   </div>
 </body>
 </html>`;
-  }, [files, vfs, manifest, nonce]);
+  }, [files, vfs, manifest]);
 
   return (
     <div className="h-full flex flex-col bg-orion-surface">
@@ -172,9 +177,14 @@ export function PreviewPanel({ files, vfs, manifest }: PreviewPanelProps) {
             className="p-1.5 hover:bg-secondary/60 rounded text-muted-foreground hover:text-foreground transition-colors"
             title="Open in New Tab"
             onClick={() => {
-              const blob = new Blob([previewContent], { type: 'text/html' });
-              const url = URL.createObjectURL(blob);
-              window.open(url, '_blank');
+              // Never open generated HTML directly: a blob: URL inherits this app's origin.
+              // Wrap it in a sandboxed iframe so model-written scripts stay isolated.
+              const wrapper = `<!DOCTYPE html><html><head><meta charset="UTF-8"><title>Orion preview</title>
+<style>html,body,iframe{margin:0;width:100%;height:100%;border:0;display:block}</style></head>
+<body><iframe sandbox="allow-scripts allow-forms allow-modals" srcdoc="${escapeAttr(previewContent)}"></iframe></body></html>`;
+              const url = URL.createObjectURL(new Blob([wrapper], { type: 'text/html' }));
+              window.open(url, '_blank', 'noopener');
+              setTimeout(() => URL.revokeObjectURL(url), 60_000);
             }}
           >
             <ExternalLink className="w-3.5 h-3.5" />
@@ -187,7 +197,8 @@ export function PreviewPanel({ files, vfs, manifest }: PreviewPanelProps) {
           srcDoc={previewContent}
           className="w-full h-full border-0"
           title="Artifact Preview"
-          sandbox="allow-scripts allow-same-origin"
+          // No allow-same-origin: generated code must not reach this app's cookies, storage or APIs.
+          sandbox="allow-scripts allow-forms allow-modals"
         />
       </div>
     </div>

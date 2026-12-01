@@ -42,12 +42,12 @@ export class ErrorBoundary extends Component<Props, State> {
             <AlertTriangle className="w-6 h-6 text-red-400" />
           </div>
           <h3 className="text-white font-semibold mb-2">Something went wrong</h3>
-          <p className="text-[#8b949e] text-sm mb-6 max-w-sm">
+          <p className="text-muted-foreground text-sm mb-6 max-w-sm">
             {this.state.error?.message ?? 'An unexpected error occurred in this panel.'}
           </p>
           <button
             onClick={this.handleReset}
-            className="flex items-center gap-2 px-4 py-2 bg-[#21262d] hover:bg-[#30363d] border border-[#30363d] rounded-lg text-[#8b949e] hover:text-white text-sm transition-colors"
+            className="flex items-center gap-2 px-4 py-2 bg-orion-elevated hover:bg-orion-raised border border-orion-hairline rounded-lg text-muted-foreground hover:text-white text-sm transition-colors"
           >
             <RefreshCw className="w-4 h-4" />
             Try again

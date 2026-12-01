@@ -14,6 +14,11 @@ export interface TaskMetadata {
   estimatedCost: number;
   actualCost: number;
   status: 'pending' | 'in_progress' | 'completed' | 'failed';
+  /** Other models the router ranked for this task, priced at this task's token usage. */
+  alternatives?: { model: string; cost: number }[];
+  /** Top model for this role and what it would have cost at the same usage. */
+  premiumModel?: string;
+  premiumCost?: number;
   artifactPaths?: string[];
   executionStartTime?: string;
   executionEndTime?: string;
@@ -85,3 +90,16 @@ export interface ApiErrorBody {
   code: string;
   retryAfter?: number;
 }
+
+// ---- Shapes sent from /api/orion/execute to the browser ----
+
+import type { ArtifactManifest, ValidationResult, VFSFile } from './artifact-engine/types';
+
+export interface ArtifactsPayload {
+  manifest: ArtifactManifest;
+  vfs: Record<string, VFSFile>;
+  validation: ValidationResult;
+  framework: string;
+  previewable: boolean;
+}
+

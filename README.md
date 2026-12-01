@@ -2,7 +2,7 @@
 
 **Turn one sentence into a planned multi-agent run — with live progress, generated files, and a previewable workspace.**
 
-Orion is a multi-agent orchestration console. You describe an objective; a planner breaks it into tasks; specialized agents (research, engineering, marketing) run in waves; results stream into a Graphite-style IDE where you can browse files, preview the UI, and download a ZIP.
+Orion is a multi-agent orchestration console. You describe an objective; a planner breaks it into tasks; specialized agents (research, engineering, marketing) run in waves; results stream into a live run view that shows which agent and model took each task, why that model was picked, what it cost (and what premium-only would have cost), plus a timeline, file browser, sandboxed preview and ZIP export.
 
 > Not a real operating system. Think of it as a **control room for LLM agents** that produces real project artifacts — not another chat box that dumps a wall of text.
 
@@ -32,7 +32,7 @@ Real work looks different:
 - Students / portfolio projects that need something clearer than “wrapper around one LLM”
 - Anyone experimenting with **OpenRouter routing**, priorities (quality vs cost), and artifact IDEs
 
-Not for (yet): multi-user auth, persistent DB of past runs, production SaaS tenancy. Those are out of scope for this console.
+Not for (yet): persistent DB of past runs, production SaaS tenancy. Those are out of scope for this console. Access is limited to an allowlist of GitHub accounts.
 
 ---
 
@@ -51,7 +51,7 @@ You type an objective
         ↓
  Engineering output → Artifact Engine (parse → normalize → VFS)
         ↓
- Browser IDE: file tree · Monaco editor · iframe preview · ZIP export
+ Browser IDE: file tree · code viewer · sandboxed iframe preview · ZIP export
 ```
 
 **Shared memory (in-request):** agents pass context (plan, analysis, model used) so engineering can use research instead of starting from zero. One failed research task does not silently poison the whole run — the orchestrator marks failure and continues in a degraded path when possible.
@@ -64,9 +64,13 @@ You type an objective
 - **Four roles** — planner, research, engineering, marketing
 - **Smart model routing** — `balanced` / `quality` / `speed` / `cost` (not “always the free model”)
 - **Research web-fetch** — if the objective contains URLs, snippets are injected; otherwise analysis is labeled model-only
-- **Artifact IDE** — path-tagged code fences → virtual filesystem → preview + ZIP
+- **Live run view** — per-agent cards (chosen model, reason, models passed over with their price), timeline with retries, cost vs premium-only
+- **Artifact workspace** — path-tagged code fences → virtual filesystem → files, preview, copy, ZIP
 - **Honest confidence** — blends router confidence with success / output length (not fake 99% every time)
-- **Tests + CI** — Vitest unit tests and GitHub Actions (`typecheck` + `test`)
+- **Tests + CI** — Vitest unit tests and GitHub Actions (`lint`, `typecheck`, `test`, `build`, `npm audit`)
+- **Sign-in** — GitHub OAuth (Auth.js), allowlist re-checked on every run, fail-closed when unset
+- **Dark / light theme** — follows your system setting, toggle saved per browser
+- **Safety rails** — generated previews run in a sandboxed iframe without same-origin access; research fetches block private/internal addresses (SSRF guard); runs stop when the browser disconnects
 
 ---
 
@@ -96,6 +100,12 @@ Create a `.env` file in the project root (never commit this):
 
 ```env
 OPENROUTER_API_KEY=sk-or-your-key-here
+
+# Sign-in (GitHub OAuth). See SETUP_GUIDE.md for creating the OAuth App.
+AUTH_SECRET=generated-secret
+AUTH_GITHUB_ID=your-oauth-client-id
+AUTH_GITHUB_SECRET=your-oauth-client-secret
+ORION_ALLOWED_USERS=your-github-username
 ```
 
 Optional model overrides (defaults are paid workhorses):
@@ -175,8 +185,7 @@ lib/orion/            Brain of the system
 | Route | Purpose |
 |-------|---------|
 | `POST /api/orion/execute` | Run an objective; streams SSE (`planning`, `plan_created`, `task_*`, `result`, …) |
-| `GET/POST /api/orion/plan` | Plan helpers |
-| `GET /api/orion/state` | Snapshot of execution state |
+| `GET /api/orion/state` | Health check |
 
 Execute is rate-limited per IP (see [`proxy.ts`](proxy.ts)). Errors return a consistent shape: `{ error, code, retryAfter? }`.
 
@@ -234,7 +243,7 @@ Delete `node_modules`, reinstall (`npm install`), restart `npm run dev`. More ti
 
 ## Honest limits
 
-- No login, no multi-tenant storage  
+- GitHub sign-in with an allowlist; no multi-tenant storage  
 - Generated code is **not** run through a full sandbox lint/test loop  
 - Preview quality depends on what the model emitted into the VFS  
 - Cost scales with model priority and task count — watch your OpenRouter usage  

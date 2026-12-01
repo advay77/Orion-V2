@@ -1,4 +1,4 @@
-import type { FrameworkDefinition, VFSMap, ValidationResult } from '../types';
+import type { FrameworkDefinition, ValidationResult } from '../types';
 
 export const nextjsFramework: FrameworkDefinition = {
   id: 'nextjs',
@@ -23,13 +23,7 @@ export const nextjsFramework: FrameworkDefinition = {
   entryFile: 'src/app/page.tsx',
   previewable: true,
   requiredFiles: ['next.config.js', 'next.config.ts', 'package.json'],
-  validateStructure(vfs: VFSMap): ValidationResult {
-    const warnings: string[] = [];
-    const errors: string[] = [];
-    return {
-      valid: errors.length === 0,
-      warnings,
-      errors,
-    };
+  validateStructure(): ValidationResult {
+    return { valid: true, warnings: [], errors: [] };
   },
 };

@@ -3,7 +3,10 @@
  * Production constraints: timeout, size cap, text-only extraction.
  */
 
+import { assertPublicUrl } from './url-guard';
+
 const FETCH_TIMEOUT_MS = 12_000;
+const MAX_REDIRECTS = 3;
 const MAX_BYTES = 400_000; // ~400KB
 const MAX_TEXT_CHARS = 12_000;
 
@@ -28,7 +31,7 @@ function stripHtml(html: string): { title?: string; text: string } {
   const titleMatch = html.match(/<title[^>]*>([\s\S]*?)<\/title>/i);
   const title = titleMatch?.[1]?.replace(/\s+/g, ' ').trim();
 
-  let text = html
+  const text = html
     .replace(/<script[\s\S]*?<\/script>/gi, ' ')
     .replace(/<style[\s\S]*?<\/style>/gi, ' ')
     .replace(/<noscript[\s\S]*?<\/noscript>/gi, ' ')
@@ -45,19 +48,55 @@ function stripHtml(html: string): { title?: string; text: string } {
   return { title, text };
 }
 
+/** Read the body but stop (instead of buffering everything) once it exceeds maxBytes. */
+async function readCapped(res: Response, maxBytes: number): Promise<Uint8Array | null> {
+  if (!res.body) return new Uint8Array();
+  const reader = res.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    total += value.byteLength;
+    if (total > maxBytes) {
+      await reader.cancel();
+      return null;
+    }
+    chunks.push(value);
+  }
+  const out = new Uint8Array(total);
+  let offset = 0;
+  for (const chunk of chunks) {
+    out.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  return out;
+}
+
 export async function fetchUrlText(url: string): Promise<WebFetchResult> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), FETCH_TIMEOUT_MS);
 
   try {
-    const res = await fetch(url, {
-      signal: controller.signal,
-      redirect: 'follow',
-      headers: {
-        'User-Agent': 'OrionResearchBot/1.0 (+https://github.com/advay77/Orion-V2)',
-        Accept: 'text/html,application/xhtml+xml,text/plain;q=0.9,*/*;q=0.8',
-      },
-    });
+    // Follow redirects by hand so every hop is re-checked against the SSRF guard.
+    let current = (await assertPublicUrl(url)).toString();
+    let res: Response | null = null;
+    for (let hop = 0; hop <= MAX_REDIRECTS; hop++) {
+      res = await fetch(current, {
+        signal: controller.signal,
+        redirect: 'manual',
+        headers: {
+          'User-Agent': 'OrionResearchBot/1.0 (+https://github.com/advay77/Orion-V2)',
+          Accept: 'text/html,application/xhtml+xml,text/plain;q=0.9,*/*;q=0.8',
+        },
+      });
+      const location = res.headers.get('location');
+      if (res.status < 300 || res.status >= 400 || !location) break;
+      await res.body?.cancel();
+      if (hop === MAX_REDIRECTS) return { url, ok: false, error: 'Too many redirects' };
+      current = (await assertPublicUrl(new URL(location, current).toString())).toString();
+    }
+    if (!res) return { url, ok: false, error: 'No response' };
 
     if (!res.ok) {
       return { url, ok: false, error: `HTTP ${res.status}` };
@@ -74,9 +113,9 @@ export async function fetchUrlText(url: string): Promise<WebFetchResult> {
       return { url, ok: false, error: `Unsupported content-type: ${contentType}` };
     }
 
-    const buf = await res.arrayBuffer();
-    if (buf.byteLength > MAX_BYTES) {
-      return { url, ok: false, error: `Response too large (${buf.byteLength} bytes)` };
+    const buf = await readCapped(res, MAX_BYTES);
+    if (!buf) {
+      return { url, ok: false, error: `Response too large (over ${MAX_BYTES} bytes)` };
     }
 
     const raw = new TextDecoder('utf-8', { fatal: false }).decode(buf);

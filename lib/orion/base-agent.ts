@@ -1,10 +1,10 @@
-import { AgentContext, AgentResponse, AgentType } from './types';
+import type { AgentContext, AgentResponse, AgentType, Plan, Task } from './types';
+import type { IntentClassification } from './intent-classifier';
 import { SharedMemory } from './shared-memory';
 import { OpenRouterClient } from './openrouter-client';
 
 export interface AgentRuntimeConfig {
   model: string;
-  fallbacks?: string[];
   maxTokens?: number;
   temperature?: number;
 }
@@ -14,8 +14,6 @@ export abstract class BaseAgent {
   protected model: string;
   protected openRouterClient: OpenRouterClient;
   protected sharedMemory: SharedMemory;
-  protected preferredModel: string;
-  protected fallbackModels: string[];
   protected maxTokens: number = 3072;
   protected temperature: number = 0.4;
 
@@ -27,29 +25,37 @@ export abstract class BaseAgent {
   ) {
     this.agentType = agentType;
     this.model = model;
-    this.preferredModel = model;
     this.openRouterClient = openRouterClient;
     this.sharedMemory = sharedMemory;
-    this.fallbackModels = this.getFallbackModels();
   }
 
   abstract getSystemPrompt(): string;
 
-  /**
-   * Apply ModelRouter selection for this task (must be called before execute).
-   */
-  configureRuntime(config: AgentRuntimeConfig): void {
-    this.model = config.model;
-    this.preferredModel = config.model;
-    if (config.fallbacks?.length) {
-      this.fallbackModels = config.fallbacks;
-    }
-    if (config.maxTokens != null) this.maxTokens = config.maxTokens;
-    if (config.temperature != null) this.temperature = config.temperature;
+  /** Intent written to shared memory by the planner (undefined before planning). */
+  protected getIntent(): IntentClassification | undefined {
+    return this.sharedMemory.get('intent_classification') as IntentClassification | undefined;
   }
 
-  getActiveModel(): string {
-    return this.model;
+  /** The user's objective for the current run. */
+  protected getObjective(): string {
+    return (this.sharedMemory.get('last_plan') as Plan | undefined)?.objective ?? '';
+  }
+
+  protected getTask(taskId: string): (Partial<Task> & { skill?: string }) | undefined {
+    return this.sharedMemory.get(`task_${taskId}`) as Partial<Task> | undefined;
+  }
+
+  /**
+   * Return a per-task copy of this agent configured with the router's selection.
+   * Tasks in the same wave run concurrently, so mutating a shared agent instance
+   * would let one task overwrite another task's model / token budget mid-flight.
+   */
+  withRuntime(config: AgentRuntimeConfig): this {
+    const copy = Object.assign(Object.create(Object.getPrototypeOf(this)), this) as this;
+    copy.model = config.model;
+    if (config.maxTokens != null) copy.maxTokens = config.maxTokens;
+    if (config.temperature != null) copy.temperature = config.temperature;
+    return copy;
   }
 
   getAgentConfidence(): number {
@@ -60,16 +66,6 @@ export abstract class BaseAgent {
       planner: 0.88,
     };
     return confidenceMap[this.agentType] || 0.85;
-  }
-
-  private getFallbackModels(): string[] {
-    const fallbackMap: Record<AgentType, string[]> = {
-      engineering: ['deepseek/deepseek-chat', 'qwen/qwen3-coder', 'google/gemini-2.5-pro', 'openrouter/auto'],
-      research: ['google/gemini-2.5-flash', 'deepseek/deepseek-chat', 'google/gemini-2.5-pro', 'openrouter/auto'],
-      marketing: ['google/gemini-2.5-flash', 'openai/gpt-4.1-mini', 'deepseek/deepseek-chat', 'openrouter/auto'],
-      planner: ['deepseek/deepseek-chat', 'google/gemini-2.5-flash', 'openrouter/auto'],
-    };
-    return fallbackMap[this.agentType] || ['deepseek/deepseek-chat', 'openrouter/auto'];
   }
 
   /** Chat using the runtime-selected model + token/temperature budget. */
@@ -84,32 +80,6 @@ export abstract class BaseAgent {
       this.maxTokens,
       this.temperature,
     );
-  }
-
-  protected async tryPreferredModel(
-    messages: { role: 'user' | 'assistant'; content: string }[],
-    systemPrompt: string,
-  ): Promise<{ result: string; usage?: any; modelUsed: string }> {
-    const modelsToTry = [this.preferredModel, ...this.fallbackModels];
-    let lastError: Error | null = null;
-
-    for (let i = 0; i < modelsToTry.length; i++) {
-      const model = modelsToTry[i];
-      try {
-        const response = await this.openRouterClient.chat(
-          model,
-          messages,
-          systemPrompt,
-          this.maxTokens,
-        );
-        this.model = model;
-        return { result: response.content, usage: response.usage, modelUsed: model };
-      } catch (error) {
-        lastError = error instanceof Error ? error : new Error('Unknown error');
-      }
-    }
-
-    throw lastError || new Error('All models failed');
   }
 
   async execute(context: AgentContext): Promise<AgentResponse> {

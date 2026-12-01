@@ -5,8 +5,10 @@ import {
   VirtualFileSystem,
   hasExtractableCode,
   isSkippedTaskResult,
+  type TaskMetadata,
 } from '@/lib/orion';
 import { NextRequest } from 'next/server';
+import { currentUser } from '@/auth';
 
 export const runtime = 'nodejs';
 export const maxDuration = 300;
@@ -40,7 +42,31 @@ function toResultString(result: unknown): string {
   return typeof result === 'string' ? result : JSON.stringify(result);
 }
 
+/**
+ * Reject cross-site requests. Session cookies are SameSite=Lax already; this
+ * also blocks text/plain form posts that smuggle a JSON body.
+ */
+function isSameOriginJson(request: NextRequest): boolean {
+  const contentType = request.headers.get('content-type') ?? '';
+  if (!contentType.toLowerCase().startsWith('application/json')) return false;
+  const origin = request.headers.get('origin');
+  if (!origin) return request.headers.get('sec-fetch-site') !== 'cross-site';
+  try {
+    return new URL(origin).host === request.headers.get('host');
+  } catch {
+    return false;
+  }
+}
+
 export async function POST(request: NextRequest) {
+  if (!isSameOriginJson(request)) {
+    return jsonError(403, 'Cross-site requests are not allowed', 'FORBIDDEN');
+  }
+  const user = await currentUser();
+  if (!user) {
+    return jsonError(401, 'Sign in with an allowed GitHub account to run Orion', 'UNAUTHORIZED');
+  }
+
   let raw: unknown;
   try {
     raw = await request.json();
@@ -70,7 +96,8 @@ export async function POST(request: NextRequest) {
 
   (async () => {
     try {
-      const orion = createOrionSystem();
+      // Stop paying for LLM calls as soon as the browser disconnects or presses Stop.
+      const orion = createOrionSystem({ signal: request.signal });
       const artifactEngine = new ArtifactEngine();
 
       orion.onExecutionUpdate(async (status: string, data: unknown) => {
@@ -83,7 +110,7 @@ export async function POST(request: NextRequest) {
       const executionState = orion.getExecutionState();
       const summary = orion.getPlanSummary();
       const memory = orion.getSharedMemory();
-      const taskLogs = (memory as any).taskExecutionLog || [];
+      const taskLogs = (memory.taskExecutionLog as TaskMetadata[] | undefined) ?? [];
 
       const engineResults: ReturnType<ArtifactEngine['process']>[] = [];
       const taskResults: Record<string, unknown> = {};
@@ -119,12 +146,10 @@ export async function POST(request: NextRequest) {
 
         let engineResult: ReturnType<ArtifactEngine['process']> | null = null;
         if (shouldProcess) {
-          if (task.assignedTo === 'engineering' || hasExtractableCode(resultStr)) {
-            engineResult = artifactEngine.process(resultStr);
-            if (engineResult.vfs.size > 0) {
-              if (task.assignedTo === 'engineering') engineResults.unshift(engineResult);
-              else engineResults.push(engineResult);
-            }
+          engineResult = artifactEngine.process(resultStr);
+          if (engineResult.vfs.size > 0) {
+            if (task.assignedTo === 'engineering') engineResults.unshift(engineResult);
+            else engineResults.push(engineResult);
           }
         }
 
@@ -168,23 +193,13 @@ export async function POST(request: NextRequest) {
         }
       }
 
-      const totalCost = taskLogs.reduce(
-        (sum: number, log: any) => sum + (log.actualCost || 0),
-        0,
-      );
-      const estimatedCost = taskLogs.reduce(
-        (sum: number, log: any) => sum + (log.estimatedCost || 0),
-        0,
-      );
-      const avgConfidence =
-        taskLogs.length > 0
-          ? taskLogs.reduce((sum: number, log: any) => sum + (log.confidence || 0), 0) /
-            taskLogs.length
-          : 0;
-      const totalLatency = taskLogs.reduce(
-        (sum: number, log: any) => sum + (log.latency || 0),
-        0,
-      );
+      const sum = (pick: (log: TaskMetadata) => number) =>
+        taskLogs.reduce((total, log) => total + (pick(log) || 0), 0);
+      const totalCost = sum((log) => log.actualCost);
+      const estimatedCost = sum((log) => log.estimatedCost);
+      const premiumCost = sum((log) => log.premiumCost ?? log.actualCost);
+      const avgConfidence = taskLogs.length > 0 ? sum((log) => log.confidence) / taskLogs.length : 0;
+      const totalLatency = sum((log) => log.latency);
 
       await write('result', {
         success: true,
@@ -211,6 +226,7 @@ export async function POST(request: NextRequest) {
           failedTasks: summary.failed,
           totalCost: Number(totalCost.toFixed(4)),
           estimatedCost: Number(estimatedCost.toFixed(4)),
+          premiumCost: Number(premiumCost.toFixed(4)),
           averageConfidence: Number(avgConfidence.toFixed(2)),
           totalLatency,
           tasksPerSecond:
@@ -221,6 +237,7 @@ export async function POST(request: NextRequest) {
         executionLog: taskLogs,
       });
     } catch (error) {
+      if (request.signal.aborted) return; // client is gone; nothing to report to
       await write('error', {
         error: error instanceof Error ? error.message : 'Failed to execute plan',
         code: 'EXECUTION_ERROR',
